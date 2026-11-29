@@ -8,7 +8,6 @@ project(
     LANGUAGES C CXX
 )
 
-FILE(GLOB app_sources src/*.cpp src/common/*.cpp src/common/resources/*.cpp src/static_scheduling/*.cpp)
-FILE(GLOB app_sources src/*.cpp src/common/*.cpp src/common/resources/*.cpp src/static_scheduling/*.cpp src/static_scheduling_with_event/*.cpp)
+FILE(GLOB app_sources src/*.cpp src/common/*.cpp src/common/resources/*.cpp src/static_scheduling/*.cpp src/static_scheduling_with_event/*.cpp src/static_scheduling_with_wq/*.cpp)
 target_sources(app PRIVATE ${app_sources})
 target_include_directories(app PRIVATE src/)

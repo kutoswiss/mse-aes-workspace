@@ -20,11 +20,11 @@ config BIKE_COMPUTER_STATIC_SCHEDULING_WITH_EVENT
     with event handling enabled
 
 config BIKE_COMPUTER_STATIC_SCHEDULING_WITH_WQ
-  bool "Build system with static scheduling with work queue"
+  bool "Build system with static scheduling with a work queue"
   default n
   help
     This option must be enabled to use the static scheduling version
-    with work queue
+    with event handling with a work queue
 
 config LOG_TASK_TIMES
   bool "Log task times for debugging purposes"
@@ -38,3 +38,10 @@ config APP_LOG_LEVEL_DEBUG
   default n
   help
     This option must be disabled for test and production
+
+config WORK_QUEUE_THREAD_PRIORITY
+  int "Priority of the thread running the work queue"
+  default 9
+  help
+    This option sets the priority of the thread running the
+    work queue (with BIKE_COMPUTER_STATIC_SCHEDULING_WITH_WQ enabled)

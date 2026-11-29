@@ -32,6 +32,9 @@ namespace bike_impl = bike_computer::static_scheduling;
 #elif CONFIG_BIKE_COMPUTER_STATIC_SCHEDULING_WITH_EVENT
 #include "static_scheduling_with_event/bike_system.hpp"
 namespace bike_impl = bike_computer::static_scheduling_with_event;
+#elif CONFIG_BIKE_COMPUTER_STATIC_SCHEDULING_WITH_WQ
+#include "static_scheduling_with_wq/bike_system.hpp"
+namespace bike_impl = bike_computer::static_scheduling_with_wq;
 #else
 #error "No bike computer scheduling selected. Check Kconfig file."
 #endif  // CONFIG_BIKE_COMPUTER_STATIC_SCHEDULING

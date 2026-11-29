@@ -22,6 +22,7 @@ This repository contains the complete workspace for the course Advanced Embedded
 - [Phase B: Bike Computer Part 1](#phase-b--bikecomputer-part-i)
 - [Phase B: Bike Computer Part 2](#phase-b--bikecomputer-part-ii)
 - [Phase C: Multi-tasking under Zephyr OS](#phase-c--multi-tasking-under-zephyr-os)
+- [Phase C: Bike Computer Part 3](#phase-c--bikecomputer-part-iii)
 
 
 ## Phase A: GitHub Infrastructure, Software Quality and Tests
@@ -700,3 +701,55 @@ We used the file `buffer_mqueue.hpp` with some modification to be API compatible
 - We modified the timeout value to 1h instead of `max()`. After some investigation it seems that it could lead to some issue to use the maximum timeout value due to some calculations overflow.
 
 ---
+
+## Phase C – BikeComputer Part III
+
+### Question 1
+
+ISR work queue is running on a separate thread with the priority set by `CONFIG_WORK_QUEUE_THREAD_PRIORITY` flag.
+
+```
+[00:00:00.631,591] <inf> zpp_rtos: === Threads Summary ===
+[00:00:00.637,512] <inf> zpp_rtos:  # |      Thread ID | Name         | State     | Prio | Stack (used/total)
+[00:00:00.647,949] <inf> zpp_rtos: ---+----------------+--------------+-----------+------+-------------------
+[00:00:00.658,813] <inf> zpp_rtos:  0 |     0x20000230 | ISRWorkQueue | pending   |    9 |  424 / 4096
+[00:00:00.668,670] <inf> zpp_rtos:  1 |     0x20000698 | sysworkq     | pending   |   -1 |  336 / 1024
+[00:00:00.678,466] <inf> zpp_rtos:  2 |     0x200003e0 | idle         | ready     |   15 |   88 / 320
+[00:00:00.688,354] <inf> zpp_rtos:  3 |     0x200004a8 | main         | queued    |    9 | 3200 / 4096
+[00:00:00.698,150] <inf> zpp_rtos: ---+----------------+--------------+-----------+------+-------------------
+```
+
+Measured response times (short presses on BUTTON 1), for three priorities of the work queue thread.
+
+`CONFIG_WORK_QUEUE_THREAD_PRIORITY=10 (PriorityBelowNormal)` 
+```
+[00:00:02.491,790] <inf> bike_computer: Reset task: response time is 61 usecs
+[00:00:04.465,606] <inf> bike_computer: Reset task: response time is 38025 usecs
+[00:00:06.214,843] <inf> bike_computer: Reset task: response time is 61 usecs
+[00:00:08.540,069] <inf> bike_computer: Reset task: response time is 120697 usecs
+[00:00:10.284,088] <inf> bike_computer: Reset task: response time is 61 usecs
+```
+
+`CONFIG_WORK_QUEUE_THREAD_PRIORITY=9 (PriorityNormal)`
+```
+[00:01:56.492,614] <inf> bike_computer: Reset task: response time is 31 usecs
+[00:01:58.841,339] <inf> bike_computer: Reset task: response time is 30 usecs
+[00:02:00.510,406] <inf> bike_computer: Reset task: response time is 61 usecs
+[00:02:02.121,093] <inf> bike_computer: Reset task: response time is 31 usecs
+[00:02:02.211,151] <inf> bike_computer: Reset task: response time is 61 usecs
+```
+
+`CONFIG_WORK_QUEUE_THREAD_PRIORITY=8 (PriorityAboveNormal)`
+```
+[00:00:03.007,965] <inf> bike_computer: Reset task: response time is 30 usecs
+[00:00:03.794,097] <inf> bike_computer: Reset task: response time is 31 usecs
+[00:00:03.928,894] <inf> bike_computer: Reset task: response time is 61 usecs
+[00:00:04.457,214] <inf> bike_computer: Reset task: response time is 61 usecs
+[00:00:05.760,925] <inf> bike_computer: Reset task: response time is 61 usecs
+```
+
+The response time are the delays between the press, recorded in the ISR, and the start of the reset task in the `ISRWorkQueue` thread.
+
+Priority 8 and 9 has similar response time results but the main difference between them is that Priority 8 can preempt `main` thread since it has a higher priority level, which is not guaranteed on Priority 9 because the level is the same as `main` thread.
+
+Regarding Priority 10, the thread can run when `main` thread is sleeping or blocked and the response time depends of which task is currently running, which explains some differences on the response time.
