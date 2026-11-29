@@ -669,29 +669,6 @@ Consumer data is (4, 4) (index in buffer 2)
 **Observations**
 It looks like it does not work as a producer/consumer because the consumer never waits for the data from the producer. It fetch the data right after it's waiting time is reached. From that conclusion, a synchronization mechanism is needed.
 
-
-Multi-tasking program started
-Starting Consumer/Producer demo
-Producer data is (1, 1) (index in buffer 0) 1
-Consumer data is (1, 1) (index in buffer 0) 1
-
-Producer data is (5, 5) (index in buffer 1) 1 5
-Producer data is (1, 1) (index in buffer 2) 1 5 1
-Consumer data is (5, 5) (index in buffer 1) 5
-
-Producer data is (4, 4) (index in buffer 3) 1 5 1 4
-Consumer data is (1, 1) (index in buffer 2) 1
-
-Producer data is (3, 3) (index in buffer 4) 1 5 1 4 3
-Consumer data is (4, 4) (index in buffer 3) 4
-
-Producer data is (5, 5) (index in buffer 5) 1 5 1 4 3 5
-Consumer data is (3, 3) (index in buffer 4) 3
-
-Producer data is (3, 3) (index in buffer 6) 1 5 1 4 3 5 6
-Consumer data is (5, 5) (index in buffer 5) 5
-
-
 ---
 ### Question Multi-tasking under Zephyr OS/5
 
