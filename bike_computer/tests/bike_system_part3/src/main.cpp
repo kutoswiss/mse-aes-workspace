@@ -26,9 +26,11 @@
 
 // std
 #include <chrono>
+#include <cstdint>
 #include <cstdio>
 
 // zpp_lib
+#include "zpp_include/interrupt_in.hpp"
 #include "zpp_include/this_thread.hpp"
 #include "zpp_include/thread.hpp"
 #include "zpp_include/zpp_assert.hpp"
@@ -36,7 +38,9 @@
 #include "zpp_include/zpp_test.hpp"
 
 // bike computer
+#include "common/constants.hpp"
 #include "static_scheduling_with_wq/bike_system.hpp"
+#include "static_scheduling_with_wq/gear_device.hpp"
 
 ZPP_LOG_MODULE_REGISTER(bike_computer, CONFIG_APP_LOG_LEVEL);
 
@@ -129,6 +133,103 @@ ZPP_ZTEST(bike_system_part3, test_reset_bike_system_with_wq) {
 
   res = thread.join();
   zpp_zassert_true(res, "Could not join thread");
+}
+
+// state notified by the GearDevice instance under test
+struct GearState {
+  uint8_t gear      = 0;
+  uint8_t gear_size = 0;
+};
+
+// simulate a button press followed by a button release
+static void press_and_release(zpp_lib::InterruptIn& button) {
+  button.write(zpp_lib::kPolarityPressed);
+  button.write(!zpp_lib::kPolarityPressed);
+}
+
+// check the last state notified by the GearDevice instance
+static void check_gear_state(const GearState& state, uint8_t expected_gear) {
+  const uint8_t expected_gear_size = bike_computer::kMaxGearSize - expected_gear;
+  zpp_zassert_equal(state.gear, expected_gear, "Gear is %u, expected %u", state.gear, expected_gear);
+  zpp_zassert_equal(state.gear_size, expected_gear_size, "Gear size is %u, expected %u", state.gear_size, expected_gear_size);
+}
+
+// test_gear_device handler function
+// The GearDevice callback is called synchronously by InterruptIn::write(), so there is no need to wait for events
+ZPP_ZTEST(bike_system_part3, test_gear_device) {
+  using bike_computer::static_scheduling_with_wq::GearDevice;
+
+  // check initial state
+  zpp_zassert_equal(GearDevice::kInitialGear, bike_computer::kMinGear, "Wrong initial gear");
+  zpp_zassert_equal(GearDevice::kInitialGearSize, bike_computer::kMaxGearSize - bike_computer::kMinGear, "Wrong initial gear size");
+
+  GearState state{.gear = GearDevice::kInitialGear, .gear_size = GearDevice::kInitialGearSize};
+  GearDevice gear_device([&state](uint8_t gear, uint8_t gear_size) {
+    state.gear      = gear;
+    state.gear_size = gear_size;
+  });
+
+  zpp_lib::InterruptIn& modifier_button = gear_device.get_gear_modifier_button();  // button 2
+  zpp_lib::InterruptIn& down_button     = gear_device.get_gear_down_button();      // button 3
+  zpp_lib::InterruptIn& up_button       = gear_device.get_gear_up_button();        // button 4
+
+  // the emulated button state is shared by all InterruptIn instances: start with all buttons released
+  modifier_button.write(!zpp_lib::kPolarityPressed);
+  down_button.write(!zpp_lib::kPolarityPressed);
+  up_button.write(!zpp_lib::kPolarityPressed);
+
+  uint8_t expected_gear = GearDevice::kInitialGear;
+
+  // without button 2 pressed, the gear must not change
+  press_and_release(up_button);
+  check_gear_state(state, expected_gear);
+  press_and_release(down_button);
+  check_gear_state(state, expected_gear);
+
+  modifier_button.write(zpp_lib::kPolarityPressed);
+
+  // number of presses done beyond the limits
+  static constexpr uint8_t kNbrOfExtraPresses = 3;
+
+  // the gear is initially minimal: pressing down must not update it
+  for (uint8_t i = 0; i < kNbrOfExtraPresses; i++) {
+    press_and_release(down_button);
+    check_gear_state(state, expected_gear);
+  }
+
+  // gear up until the maximum value is reached
+  while (expected_gear < bike_computer::kMaxGear) {
+    press_and_release(up_button);
+    expected_gear++;
+    check_gear_state(state, expected_gear);
+  }
+
+  // the gear is maximal: pressing up must not update it any more
+  for (uint8_t i = 0; i < kNbrOfExtraPresses; i++) {
+    press_and_release(up_button);
+    check_gear_state(state, expected_gear);
+  }
+
+  // without button 2 pressed, the gear must not change (it could go down here)
+  modifier_button.write(!zpp_lib::kPolarityPressed);
+  press_and_release(down_button);
+  check_gear_state(state, expected_gear);
+  modifier_button.write(zpp_lib::kPolarityPressed);
+
+  // gear down until the minimum value is reached
+  while (expected_gear > bike_computer::kMinGear) {
+    press_and_release(down_button);
+    expected_gear--;
+    check_gear_state(state, expected_gear);
+  }
+
+  // the gear is minimal: pressing down must not update it any more
+  for (uint8_t i = 0; i < kNbrOfExtraPresses; i++) {
+    press_and_release(down_button);
+    check_gear_state(state, expected_gear);
+  }
+
+  modifier_button.write(!zpp_lib::kPolarityPressed);
 }
 
 ZPP_ZTEST_SUITE(bike_system_part3, nullptr, nullptr, nullptr, nullptr, nullptr);
